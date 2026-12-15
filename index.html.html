@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="ro" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNEAKERCHECK AI // Verificare Autenticitate Sneakers</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Space Grotesk & Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            950: '#070709',
+                            900: '#0D0E12',
+                            800: '#15171E',
+                            700: '#1F222C',
+                        },
+                        neon: {
+                            green: '#00FF87',
+                            red: '#FF2A5F',
+                            amber: '#FFB800',
+                            cyan: '#00E5FF'
+                        }
+                    },
+                    animation: {
+                        'scan': 'scan 2.2s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        scan: {
+                            '0%, 100%': { transform: 'translateY(0%)' },
+                            '50%': { transform: 'translateY(100%)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #070709;
+            color: #F3F4F6;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(0, 255, 135, 0.04) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(0, 229, 255, 0.04) 0%, transparent 40%);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0D0E12;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1F222C;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #2E3342;
+        }
+
+        .glass-card {
+            background: rgba(21, 23, 30, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .upload-slot {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .upload-slot:hover {
+            border-color: rgba(0, 255, 135, 0.45);
+            background: rgba(31, 34, 44, 0.6);
+        }
+        .upload-slot.drag-over {
+            border-color: #00FF87;
+            background: rgba(0, 255, 135, 0.08);
+            transform: scale(1.01);
+        }
+
+        /* Digital Certificate Pattern */
+        .cert-bg {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                rgba(255, 255, 255, 0.015),
+                rgba(255, 255, 255, 0.015) 10px,
+                transparent 10px,
+                transparent 20px
+            );
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-neon-green selection:text-dark-950">
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Navbar -->
+    <header class="sticky top-0 z-40 border-b border-white/10 bg-dark-950/85 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-neon-green to-emerald-600 flex items-center justify-center text-dark-950 shadow-lg shadow-neon-green/20">
+                    <i data-lucide="shield-check" class="w-6 h-6 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <span class="font-display font-extrabold text-xl tracking-tight text-white">SNEAKER<span class="text-neon-green">CHECK</span></span>
+                    <span class="hidden sm:inline-block ml-2 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/5 text-gray-400 border border-white/10">AI Vision v2.5</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="toggleModal('api-modal', true)" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition" title="Configurează cheia API Gemini sau folosește modul Demo">
+                    <i data-lucide="key-round" class="w-4 h-4 text-neon-amber"></i>
+                    <span id="api-status-label" class="hidden md:inline">Mod Demo / API</span>
+                </button>
+                <button onclick="toggleModal('guide-modal', true)" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition">
+                    <i data-lucide="camera" class="w-4 h-4 text-neon-cyan"></i>
+                    <span>Ghid Poze</span>
+                </button>
+                <button onclick="scrollToHistory()" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition">
+                    <i data-lucide="history" class="w-4 h-4 text-neon-green"></i>
+                    <span class="hidden sm:inline">Istoric</span>
+                    <span id="history-badge" class="px-1.5 py-0.2 text-xs font-mono rounded-md bg-neon-green/20 text-neon-green">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Hero Intro -->
+        <div class="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neon-green/10 border border-neon-green/25 text-neon-green text-xs font-mono mb-3">
+                    <span class="w-2 h-2 rounded-full bg-neon-green animate-ping"></span>
+                    SISTEM ACTIV DE INSPECȚIE VIZUALĂ // ORICE BRAND
+                </div>
+                <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+                    Legit Check separat pentru <span class="text-transparent bg-clip-text bg-gradient-to-r from-neon-green to-neon-cyan">Adidași &amp; Haine.</span>
+                </h1>
+                <p class="mt-2 text-gray-400 text-sm sm:text-base max-w-2xl">
+                    Alege categoria dorită, scrie liber orice brand și model, apoi încarcă pozele specifice. Primești un certificat digital detaliat pentru perechea ta de adidași sau piesa vestimentară.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="resetForm()" class="px-4 py-2.5 rounded-xl text-xs font-medium text-gray-400 hover:text-white bg-dark-800 hover:bg-dark-700 border border-white/10 transition flex items-center gap-2">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    Resetează Tot
+                </button>
+            </div>
+        </div>
+
+        <!-- Primary Category Switcher: ADIDASI vs HAINE -->
+        <section class="mb-7">
+            <div class="glass-card rounded-2xl p-2 border border-white/10 grid grid-cols-2 gap-2 max-w-xl">
+                <button type="button" id="mode-btn-sneakers" onclick="switchCategoryMode('SNEAKERS')" class="py-3 px-4 rounded-xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer bg-neon-green text-dark-950 shadow-lg shadow-neon-green/20">
+                    <i data-lucide="footprints" class="w-5 h-5 stroke-[2.3]"></i>
+                    <span>ADIDAȘI</span>
+                </button>
+                <button type="button" id="mode-btn-apparel" onclick="switchCategoryMode('APPAREL')" class="py-3 px-4 rounded-xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/5">
+                    <i data-lucide="shirt" class="w-5 h-5 stroke-[2.2]"></i>
+                    <span>HAINE</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Grid Layout: Left (Inputs & Photos) | Right (Certificate / Loading / Empty State) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LEFT COLUMN: 7 cols -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Step 1: Item Details (Dynamic for SNEAKERS vs APPAREL) -->
+                <section class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 id="step1-title" class="font-display text-lg font-bold text-white flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-neon-green/15 text-neon-green font-mono text-sm flex items-center justify-center border border-neon-green/30">01</span>
+                            Detalii Pereche Adidași
+                        </h2>
+                        <span id="step1-badge" class="text-xs text-neon-green font-mono px-2.5 py-0.5 rounded-md bg-neon-green/10 border border-neon-green/25">MOD: ADIDAȘI</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Free Brand Input with Quick Suggestions -->
+                        <div>
+                            <label for="brand-input" class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1.5">Brand (Scrie liber orice brand) *</label>
+                            <div class="relative">
+                                <input type="text" id="brand-input" list="brand-suggestions" oninput="updateModelSuggestions()" placeholder="ex: Nike, Jordan, Stüssy, Essentials..." class="w-full bg-dark-900 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-neon-green transition">
+                                <i data-lucide="award" class="w-4 h-4 text-gray-500 absolute left-3.5 top-3.5"></i>
+                            </div>
+                            <datalist id="brand-suggestions"></datalist>
+                            <div id="quick-brand-chips" class="mt-2 flex flex-wrap gap-1.5">
+                                <!-- Quick chips populated dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Model / Garment Type & Model Input -->
+                        <div>
+                            <label id="model-label" for="model-input" class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1.5">Model Exact &amp; Colorway *</label>
+                            <input type="text" id="model-input" list="model-suggestions" placeholder="ex: Air Jordan 4 Retro Military Black" class="w-full bg-dark-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-neon-green transition">
+                            <datalist id="model-suggestions"></datalist>
+                        </div>
+
+                        <!-- Garment Type Selector (Shown specifically in APPAREL mode) -->
+                        <div id="garment-type-wrapper" class="hidden sm:col-span-2">
+                            <label for="garment-type-select" class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1.5">Tip Piesă Vestimentară</label>
+                            <div class="relative">
+                                <select id="garment-type-select" class="w-full bg-dark-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-neon-cyan transition appearance-none">
+                                    <option value="Hanorac / Hoodie">Hanorac / Hoodie</option>
+                                    <option value="Tricou / T-Shirt">Tricou / T-Shirt</option>
+                                    <option value="Geacă / Jachetă / Puffer">Geacă / Jachetă / Puffer</option>
+                                    <option value="Pantaloni / Jogging / Cargo / Jeans">Pantaloni / Jogging / Cargo / Jeans</option>
+                                    <option value="Pulover / Cardigan / Crewneck">Pulover / Cardigan / Crewneck</option>
+                                    <option value="Șapcă / Accesorii / Alte haine">Șapcă / Accesorii / Alte haine</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-gray-400 absolute right-3.5 top-3.5 pointer-events-none"></i>
+                            </div>
+                        </div>
+
+                        <!-- SKU / Style Code / Season Input -->
+                        <div class="sm:col-span-2">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label id="sku-label" for="sku-input" class="block text-xs font-medium text-gray-400 uppercase tracking-wider">Cod SKU / Articol (Opțional)</label>
+                                <span id="sku-hint" class="text-[11px] text-neon-cyan font-mono">ex: DH6927-140</span>
+                            </div>
+                            <div class="relative">
+                                <input type="text" id="sku-input" placeholder="Introdu codul SKU, RN/CA sau sezonul (ex: FW24, SS25)..." class="w-full bg-dark-900 border border-white/10 rounded-xl pl-10 pr-4 py-3 text-sm font-mono uppercase text-white placeholder-gray-600 focus:outline-none focus:border-neon-green transition">
+                                <i data-lucide="barcode" class="w-4 h-4 text-gray-500 absolute left-3.5 top-3.5"></i>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Step 2: Photo Uploads -->
+                <section class="glass-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h2 class="font-display text-lg font-bold text-white flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-neon-green/15 text-neon-green font-mono text-sm flex items-center justify-center border border-neon-green/30">02</span>
+                            Încărcare Poze Unghiuri Esențiale
+                        </h2>
+                        <div class="flex items-center gap-2">
+                            <span id="photo-counter" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-dark-900 border border-white/10 text-gray-300">0 / 6 poze încărcate</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Multi-Upload Dropzone -->
+                    <div id="bulk-dropzone" class="mb-5 border-2 border-dashed border-white/15 rounded-xl p-4 text-center hover:border-neon-cyan/50 hover:bg-neon-cyan/5 transition cursor-pointer" onclick="document.getElementById('bulk-input').click()">
+                        <input type="file" id="bulk-input" accept="image/*" multiple class="hidden" onchange="handleBulkUpload(this.files)">
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                            <div class="w-9 h-9 rounded-lg bg-neon-cyan/10 text-neon-cyan flex items-center justify-center shrink-0">
+                                <i data-lucide="images" class="w-5 h-5"></i>
+                            </div>
+                            <div class="text-left">
+                                <p class="text-sm font-medium text-white">Încărcare rapidă multiplă (sau trage pozele aici)</p>
+                                <p class="text-xs text-gray-400">Selectează până la 6 poze simultan; le vom distribui automat în sloturile libere.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 6 Essential Angle Slots -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5" id="slots-grid">
+                        <!-- Slots injected dynamically by JS -->
+                    </div>
+
+                    <!-- Action Button -->
+                    <div class="mt-6 pt-5 border-t border-white/10">
+                        <button id="analyze-btn" onclick="startLegitCheck()" class="w-full py-4 px-6 rounded-xl font-display font-bold text-base sm:text-lg tracking-wide uppercase bg-gradient-to-r from-neon-green to-emerald-400 text-dark-950 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-neon-green/25 flex items-center justify-center gap-3 cursor-pointer">
+                            <i data-lucide="scan-search" class="w-5 h-5 stroke-[2.5]"></i>
+                            <span id="analyze-btn-text">Analizează Autenticitatea (Adidași)</span>
+                        </button>
+                        <p id="mode-helper-note" class="text-center text-[11px] text-gray-500 mt-2.5 flex items-center justify-center gap-1.5">
+                            <i data-lucide="shield" class="w-3 h-3"></i>
+                            <span>Rulează pe Gemini AI Vision dacă este setată cheia API, sau în Mod Demo simulat instant.</span>
+                        </p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- RIGHT COLUMN: 5 cols (Digital Certificate / Loading / Empty State) -->
+            <div class="lg:col-span-5 lg:sticky lg:top-24">
+                
+                <!-- STATE A: Empty / Ready State -->
+                <div id="state-empty" class="glass-card rounded-2xl p-6 sm:p-8 text-center border border-white/10">
+                    <div class="w-16 h-16 rounded-2xl bg-dark-900 border border-white/10 mx-auto flex items-center justify-center mb-4 relative">
+                        <i data-lucide="fingerprint" class="w-8 h-8 text-neon-green"></i>
+                        <span class="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-neon-green"></span>
+                    </div>
+                    <h3 class="font-display text-xl font-bold text-white">Certificat Digital Pregătit</h3>
+                    <p id="empty-desc" class="text-sm text-gray-400 mt-2 leading-relaxed">
+                        Completează brandul și modelul adidașilor și încarcă cel puțin <strong class="text-white">1 poză clară</strong> (ideal eticheta interioară și profilul) pentru a genera certificatul de autenticitate.
+                    </p>
+
+                    <div id="empty-checklist" class="mt-6 bg-dark-900/90 rounded-xl p-4 text-left border border-white/5 space-y-2.5">
+                        <!-- Checklist populated dynamically per category -->
+                    </div>
+                </div>
+
+                <!-- STATE B: Scanning / Loading State -->
+                <div id="state-loading" class="hidden glass-card rounded-2xl p-6 sm:p-8 text-center border border-neon-green/30 relative overflow-hidden">
+                    <!-- Animated Laser Scan Line -->
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-neon-green to-transparent shadow-[0_0_15px_#00FF87] animate-scan"></div>
+
+                    <div class="w-20 h-20 rounded-2xl bg-neon-green/10 border border-neon-green/30 mx-auto flex items-center justify-center mb-5 relative">
+                        <i data-lucide="cpu" class="w-10 h-10 text-neon-green animate-pulse"></i>
+                    </div>
+                    <h3 class="font-display text-xl font-bold text-white">Analiză în desfășurare...</h3>
+                    <p id="loading-status-text" class="text-sm text-neon-green font-mono mt-2">Inițializare inspecție optică...</p>
+
+                    <div class="mt-6 space-y-2 max-w-xs mx-auto text-left">
+                        <div class="h-1.5 w-full bg-dark-900 rounded-full overflow-hidden">
+                            <div id="loading-progress" class="h-full bg-neon-green rounded-full transition-all duration-500" style="width: 15%"></div>
+                        </div>
+                        <p id="loading-subtext" class="text-[11px] text-gray-400 text-center">Inspectăm micro-detaliile cusăturilor și fonturile...</p>
+                    </div>
+                </div>
+
+                <!-- STATE C: Digital Certificate Result -->
+                <div id="state-result" class="hidden rounded-2xl overflow-hidden border border-white/15 bg-dark-900 cert-bg shadow-2xl">
+                    <!-- Top Verdict Banner -->
+                    <div id="cert-banner" class="p-6 text-center relative border-b border-white/10">
+                        <div class="flex items-center justify-between text-[11px] font-mono text-white/70 mb-2">
+                            <span id="cert-id">ID: #SC-84920</span>
+                            <span id="cert-category-tag" class="px-2 py-0.5 rounded bg-white/10 text-white font-bold">ADIDAȘI</span>
+                            <span id="cert-date">15 DEC 2026</span>
+                        </div>
+
+                        <div id="cert-badge-icon" class="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-3 shadow-lg">
+                            <!-- Icon injected dynamically -->
+                        </div>
+
+                        <div class="inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-widest mb-1" id="cert-status-pill">
+                            VERDICT
+                        </div>
+                        <h2 id="cert-verdict-title" class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                            AUTENTIC (PASS)
+                        </h2>
+                        <p id="cert-model-name" class="text-sm text-gray-300 mt-1 font-medium">Air Jordan 1 High Chicago</p>
+                        <p id="cert-engine-badge" class="text-[10px] font-mono text-gray-400 mt-1">Motor: Gemini AI Vision</p>
+
+                        <!-- Confidence Score Bar -->
+                        <div class="mt-5 bg-dark-950/70 rounded-xl p-3.5 border border-white/10">
+                            <div class="flex items-center justify-between text-xs mb-1.5">
+                                <span class="text-gray-400 font-medium">Scor de încredere</span>
+                                <span id="cert-confidence-text" class="font-mono font-bold text-base text-neon-green">96%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-dark-800 rounded-full overflow-hidden">
+                                <div id="cert-confidence-bar" class="h-full rounded-full transition-all duration-700" style="width: 96%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Criteria Breakdown -->
+                    <div class="p-5 sm:p-6 space-y-4">
+                        <!-- Summary Box -->
+                        <div class="bg-dark-800/80 rounded-xl p-4 border border-white/5">
+                            <h4 class="text-xs font-mono uppercase tracking-wider text-gray-400 mb-1.5 flex items-center gap-1.5">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5 text-neon-cyan"></i>
+                                Concluzie Expert
+                            </h4>
+                            <p id="cert-summary" class="text-sm text-gray-200 leading-relaxed"></p>
+                        </div>
+
+                        <!-- Criteria Cards -->
+                        <div>
+                            <h4 class="text-xs font-mono uppercase tracking-wider text-gray-400 mb-2.5">Defalcare pe Criterii Tehnice</h4>
+                            <div id="cert-criteria-list" class="space-y-2.5">
+                                <!-- Criteria items injected dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Missing Photos / Recommendations Alert -->
+                        <div id="cert-recommendations-box" class="hidden rounded-xl p-4 bg-neon-amber/10 border border-neon-amber/30">
+                            <h4 class="text-xs font-mono uppercase tracking-wider text-neon-amber mb-1.5 flex items-center gap-1.5">
+                                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                                Recomandări pentru precizie 100%
+                            </h4>
+                            <ul id="cert-recommendations-list" class="text-xs text-amber-100/90 space-y-1 list-disc list-inside">
+                            </ul>
+                        </div>
+
+                        <!-- Certificate Actions -->
+                        <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+                            <button onclick="copyCertificateReport()" class="flex-1 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                                <i data-lucide="copy" class="w-4 h-4"></i>
+                                Copiază Raportul
+                            </button>
+                            <button onclick="resetForm()" class="py-2.5 px-4 rounded-xl bg-dark-800 hover:bg-dark-700 border border-white/10 text-gray-300 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                Verificare Nouă
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Recent History Section -->
+        <section id="history-section" class="mt-14 pt-8 border-t border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 class="font-display text-2xl font-bold text-white flex items-center gap-2.5">
+                        <i data-lucide="history" class="w-6 h-6 text-neon-green"></i>
+                        Istoric Verificări Recente
+                    </h2>
+                    <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Rapoartele (Adidași și Haine) sunt salvate local în browserul tău.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex rounded-xl bg-dark-900 p-1 border border-white/10 text-xs">
+                        <button type="button" id="filter-all" onclick="setHistoryFilter('ALL')" class="px-3 py-1 rounded-lg font-medium bg-white/10 text-white transition">Toate</button>
+                        <button type="button" id="filter-sneakers" onclick="setHistoryFilter('SNEAKERS')" class="px-3 py-1 rounded-lg font-medium text-gray-400 hover:text-white transition">Adidași</button>
+                        <button type="button" id="filter-apparel" onclick="setHistoryFilter('APPAREL')" class="px-3 py-1 rounded-lg font-medium text-gray-400 hover:text-white transition">Haine</button>
+                    </div>
+                    <button id="clear-history-btn" onclick="clearHistory()" class="hidden px-3.5 py-2 rounded-xl text-xs font-medium text-neon-red bg-neon-red/10 hover:bg-neon-red/20 border border-neon-red/25 transition flex items-center gap-1.5">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        Șterge Istoricul
+                    </button>
+                </div>
+            </div>
+
+            <div id="history-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- History items injected here -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/10 bg-dark-950 py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
+            <p>© 2026 SNEAKERCHECK &amp; APPARELCHECK AI România. Instrument asistat de Inteligență Artificială.</p>
+            <p class="text-center sm:text-right">Notă: Analiza oferă o evaluare tehnică pe baza pozelor furnizate. Pentru piese de valoare foarte mare, recomandăm și inspecție fizică.</p>
+        </div>
+    </footer>
+
+    <!-- API Key / Demo Mode Modal -->
+    <div id="api-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-dark-900 border border-white/15 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10">
+                <h3 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="key-round" class="w-5 h-5 text-neon-amber"></i>
+                    Configurare Cheie API / Mod Demo
+                </h3>
+                <button onclick="toggleModal('api-modal', false)" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="py-4 space-y-4 text-sm text-gray-300">
+                <p class="text-xs text-gray-400 leading-relaxed">
+                    Dacă rulezi aplicația în afara mediului integrat și vrei analiză reală Gemini Vision, introdu o cheie API Gemini (salvată doar local în browserul tău). Dacă lași câmpul gol, aplicația va rula automat în <strong class="text-neon-cyan">Mod Demo / Simulat</strong> adaptat categoriei și unghiurilor încărcate.
+                </p>
+
+                <div>
+                    <label for="custom-api-key-input" class="block text-xs font-medium text-gray-400 uppercase tracking-wider mb-1.5">Cheie Gemini API (Opțional)</label>
+                    <input type="password" id="custom-api-key-input" placeholder="AIzaSy..." class="w-full bg-dark-800 border border-white/10 rounded-xl px-4 py-2.5 text-xs font-mono text-white placeholder-gray-600 focus:outline-none focus:border-neon-green">
+                </div>
+
+                <div class="flex items-center justify-between bg-dark-800/80 p-3 rounded-xl border border-white/5 text-xs">
+                    <span class="text-gray-400">Stare curentă:</span>
+                    <span id="modal-api-badge" class="font-mono font-bold text-neon-cyan">MOD DEMO ACTIV</span>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                <button type="button" onclick="clearCustomApiKey()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium transition">
+                    Folosește Mod Demo
+                </button>
+                <button type="button" onclick="saveCustomApiKey()" class="px-5 py-2.5 rounded-xl bg-neon-green text-dark-950 font-bold text-xs hover:brightness-110 transition">
+                    Salvează Setarea
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Photo Guide Modal (Dynamic content for Sneakers & Apparel) -->
+    <div id="guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-dark-900 border border-white/15 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-white/10">
+                <h3 id="guide-modal-title" class="font-display text-xl font-bold text-white flex items-center gap-2">
+                    <i data-lucide="camera" class="w-5 h-5 text-neon-cyan"></i>
+                    Ghid Rapid: Cum faci poze perfecte de Legit Check
+                </h3>
+                <button onclick="toggleModal('guide-modal', false)" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="guide-modal-body" class="py-5 space-y-4 text-sm text-gray-300">
+                <!-- Populated dynamically for SNEAKERS vs APPAREL -->
+            </div>
+
+            <div class="pt-3 border-t border-white/10 flex justify-end">
+                <button onclick="toggleModal('guide-modal', false)" class="px-5 py-2.5 rounded-xl bg-neon-green text-dark-950 font-bold text-sm hover:brightness-110 transition">
+                    Am înțeles
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // Default runtime API key placeholder (populated automatically in Canvas runtime)
+        const runtimeApiKey = "";
+        const GEMINI_MODEL = "gemini-3-flash-preview";
+
+        // Category Configurations: SNEAKERS vs APPAREL
+        const CATEGORY_CONFIG = {
+            SNEAKERS: {
+                label: 'ADIDAȘI',
+                step1Title: 'Detalii Pereche Adidași',
+                modelLabel: 'Model Exact & Colorway *',
+                modelPlaceholder: 'ex: Air Jordan 4 Retro Military Black',
+                skuLabel: 'Cod SKU / Articol (Opțional)',
+                skuHint: 'ex: DH6927-140',
+                skuPlaceholder: 'Introdu codul SKU de pe eticheta interioară sau de pe cutie...',
+                analyzeBtnText: 'Analizează Autenticitatea (Adidași)',
+                emptyDesc: 'Completează brandul și modelul adidașilor și încarcă cel puțin 1 poză clară (ideal eticheta interioară și profilul) pentru a genera certificatul de autenticitate.',
+                checklist: [
+                    'Tipografia, alinierea și codul SKU de pe Size Tag',
+                    'Cusături interioare (sub branț), toebox și materiale',
+                    'Proporțiile logo-urilor / Swoosh-ului și călcâiului (heel tab)',
+                    'Talpa exterioară și eticheta cutiei / ambalajului'
+                ],
+                criteriaNames: [
+                    'Etichetă interioară (Size Tag) & SKU',
+                    'Cusături, Toebox & Materiale',
+                    'Logo, Proporții & Călcâi',
+                    'Talpă & Cutie / Ambalaj'
+                ],
+                quickBrands: ['Nike', 'Air Jordan', 'Adidas Yeezy', 'New Balance', 'Travis Scott', 'Off-White'],
+                modelSuggestions: [
+                    'Air Jordan 1 Retro High OG Chicago Lost & Found',
+                    'Air Jordan 4 Retro Military Black',
+                    'Nike Dunk Low Panda (Black/White)',
+                    'Travis Scott x Air Jordan 1 Low Reverse Mocha',
+                    'Adidas Yeezy Boost 350 V2 Zebra',
+                    'New Balance 9060 Rain Cloud'
+                ],
+                slots: [
+                    { id: 'size_tag', title: 'Etichetă Interioară', subtitle: 'Size Tag & Cod SKU', required: true, icon: 'tag' },
+                    { id: 'stitching_toebox', title: 'Cusături / Toebox', subtitle: 'Cusături & perforații', required: true, icon: 'scissors' },
+                    { id: 'outsole', title: 'Talpă Exterioară', subtitle: 'Tracțiune & pattern talpă', required: false, icon: 'footprints' },
+                    { id: 'logo_heel', title: 'Logo / Heel Tab', subtitle: 'Swoosh / Wings / Spate', required: false, icon: 'scan' },
+                    { id: 'box_label', title: 'Cutie / Etichetă Cutie', subtitle: 'Font & cod de bare cutie', required: false, icon: 'package' },
+                    { id: 'general_details', title: 'Detalii Generale', subtitle: 'Profil complet / branț', required: false, icon: 'eye' }
+                ],
+                guideCards: [
+                    { code: '01 // SIZE TAG', title: 'Focus pe eticheta interioară', desc: 'Apropie camera și evită reflexiile. Fontul, datele de producție și codul SKU trebuie să fie lizibile.' },
+                    { code: '02 // CUSĂTURI & TOEBOX', title: 'Verifică densitatea cusăturilor', desc: 'Fotografiază cusăturile de pe talpa interioară (sub branț) și forma toebox-ului din unghi drept.' },
+                    { code: '03 // LOGO & CĂLCÂI', title: 'Profil lateral și spate la nivel', desc: 'Ține telefonul la nivelul adidașului pentru a reda corect curbura Swoosh-ului, forma călcâiului și heel tab-ul.' },
+                    { code: '04 // TALPĂ & CUTIE', title: 'Talpa și eticheta cutiei', desc: 'Include o poză cu talpa și eticheta cutiei pentru verificarea codului de articol și a fonturilor.' }
+                ]
+            },
+            APPAREL: {
+                label: 'HAINE',
+                step1Title: 'Detalii Piesă Vestimentară',
+                modelLabel: 'Model / Denumire Piesă & Culoare *',
+                modelPlaceholder: 'ex: 1977 Hoodie Dark Oatmeal sau Basic Stüssy Tee Black',
+                skuLabel: 'Cod Articol / Sezon / RN (Opțional)',
+                skuHint: 'ex: FW24 / RN#12345',
+                skuPlaceholder: 'Introdu codul de articol, sezonul (FW24, SS25) sau codul RN...',
+                analyzeBtnText: 'Analizează Autenticitatea (Haine)',
+                emptyDesc: 'Scrie orice brand de haine, alege tipul piesei vestimentare și încarcă cel puțin 1 poză clară (ideal Neck Tag, Wash Tag sau imprimeul/broderia).',
+                checklist: [
+                    'Neck tag (etichetă gât): font, spațiere, mărime și aliniere',
+                    'Wash tag (etichetă compoziție & îngrijire): text, coduri și cusătură',
+                    'Imprimeu, serigrafie, patch sau broderie: claritate și grosime',
+                    'Cusături, manșete/tiv, fermoar/capse, material și ambalaj'
+                ],
+                criteriaNames: [
+                    'Neck Tag (Etichetă Gât)',
+                    'Wash Tag (Compoziție & Îngrijire)',
+                    'Imprimeu / Broderie & Material',
+                    'Cusături, Manșete, Feronerie & Ambalaj'
+                ],
+                quickBrands: ['Essentials', 'Stüssy', 'Carhartt WIP', 'Moncler', 'Trapstar', 'Supreme', 'Palace', 'Ralph Lauren'],
+                modelSuggestions: [
+                    'Fear of God Essentials Hoodie FW24 Dark Oatmeal',
+                    'Stüssy 8 Ball Pig Dyed Tee',
+                    'Carhartt WIP Detroit Jacket Hamilton Brown',
+                    'Moncler Maya Down Jacket',
+                    'Trapstar Chenille Decoded Hoodie',
+                    'Polo Ralph Lauren Cable-Knit Sweater'
+                ],
+                slots: [
+                    { id: 'neck_tag', title: 'Neck Tag / Etichetă Gât', subtitle: 'Font, mărime & prindere', required: true, icon: 'tag' },
+                    { id: 'wash_tag', title: 'Wash Tag Compoziție', subtitle: 'Îngrijire, material & coduri', required: true, icon: 'file-check' },
+                    { id: 'print_embroidery', title: 'Imprimeu / Broderie', subtitle: 'Serigrafie, logo sau patch', required: false, icon: 'sparkles' },
+                    { id: 'seams_cuffs', title: 'Cusături & Manșete/Tiv', subtitle: 'Ribbing, tiv & aliniere', required: false, icon: 'scissors' },
+                    { id: 'fabric_hardware', title: 'Material & Fermoar/Capse', subtitle: 'Țesătură, fermoare, nasturi', required: false, icon: 'sliders' },
+                    { id: 'packaging_hangtag', title: 'Ambalaj / Etichetă Carton', subtitle: 'Pungă, hangtag & cod bare', required: false, icon: 'package' }
+                ],
+                guideCards: [
+                    { code: '01 // NECK TAG', title: 'Eticheta de la gât în lumină clară', desc: 'Fotografiază eticheta principală din gât fără cute, astfel încât grosimea literelor și cusătura să fie clare.' },
+                    { code: '02 // WASH TAG', title: 'Eticheta de compoziție & îngrijire', desc: 'Surprinde ambele fețe ale wash tag-ului (unde este cazul) și cusătura de prindere din interior.' },
+                    { code: '03 // IMPRIMEU / BRODERIE', title: 'Macro pe grafică sau cusături logo', desc: 'Apropie camera de imprimeu, serigrafie sau broderie pentru a verifica densitatea aței și marginile.' },
+                    { code: '04 // MANȘETE, FERONERIE & AMBALAJ', title: 'Detalii de construcție și ambalaj', desc: 'Include manșetele/tivul, fermoarele/capsele (la jachete/hanorace) și eticheta de carton sau punga originală.' }
+                ]
+            }
+        };
+
+        // Application State
+        let currentCategory = 'SNEAKERS'; // 'SNEAKERS' | 'APPAREL'
+        let uploadedImagesByCategory = {
+            SNEAKERS: {},
+            APPAREL: {}
+        };
+        let customApiKey = '';
+        let lastReportData = null;
+        let checkHistory = [];
+        let historyFilter = 'ALL'; // 'ALL' | 'SNEAKERS' | 'APPAREL'
+
+        // Initialize on DOM Ready
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCustomApiKey();
+            loadHistoryFromStorage();
+            applyCategoryUI('SNEAKERS', true);
+            setupBulkDragAndDrop();
+            lucide.createIcons();
+        });
+
+        // Switch between SNEAKERS and APPAREL modes
+        function switchCategoryMode(category) {
+            if (currentCategory === category) return;
+            currentCategory = category;
+            applyCategoryUI(category, false);
+            setRightPanelState('empty');
+            lucide.createIcons();
+        }
+
+        // Apply UI labels, slots, suggestions, and checklist for active category
+        function applyCategoryUI(category, isInitial) {
+            const cfg = CATEGORY_CONFIG[category];
+            const btnSneakers = document.getElementById('mode-btn-sneakers');
+            const btnApparel = document.getElementById('mode-btn-apparel');
+
+            if (category === 'SNEAKERS') {
+                btnSneakers.className = 'py-3 px-4 rounded-xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer bg-neon-green text-dark-950 shadow-lg shadow-neon-green/20';
+                btnApparel.className = 'py-3 px-4 rounded-xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/5';
+                document.getElementById('garment-type-wrapper').classList.add('hidden');
+            } else {
+                btnApparel.className = 'py-3 px-4 rounded-xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer bg-neon-cyan text-dark-950 shadow-lg shadow-neon-cyan/20';
+                btnSneakers.className = 'py-3 px-4 rounded-xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition cursor-pointer text-gray-300 hover:text-white hover:bg-white/5';
+                document.getElementById('garment-type-wrapper').classList.remove('hidden');
+            }
+
+            document.getElementById('step1-title').innerHTML = `
+                <span class="w-7 h-7 rounded-lg ${category === 'SNEAKERS' ? 'bg-neon-green/15 text-neon-green border-neon-green/30' : 'bg-neon-cyan/15 text-neon-cyan border-neon-cyan/30'} font-mono text-sm flex items-center justify-center border">01</span>
+                ${cfg.step1Title}
+            `;
+            document.getElementById('step1-badge').textContent = `MOD: ${cfg.label}`;
+            document.getElementById('step1-badge').className = category === 'SNEAKERS'
+                ? 'text-xs text-neon-green font-mono px-2.5 py-0.5 rounded-md bg-neon-green/10 border border-neon-green/25'
+                : 'text-xs text-neon-cyan font-mono px-2.5 py-0.5 rounded-md bg-neon-cyan/10 border border-neon-cyan/25';
+
+            document.getElementById('model-label').textContent = cfg.modelLabel;
+            document.getElementById('model-input').placeholder = cfg.modelPlaceholder;
+            document.getElementById('sku-label').textContent = cfg.skuLabel;
+            document.getElementById('sku-hint').textContent = cfg.skuHint;
+            document.getElementById('sku-input').placeholder = cfg.skuPlaceholder;
+            document.getElementById('analyze-btn-text').textContent = cfg.analyzeBtnText;
+            document.getElementById('empty-desc').textContent = cfg.emptyDesc;
+
+            // Populate Brand Datalist & Quick Chips (Free typing always allowed)
+            const brandDatalist = document.getElementById('brand-suggestions');
+            brandDatalist.innerHTML = cfg.quickBrands.map(b => `<option value="${b}">`).join('');
+
+            const chipsContainer = document.getElementById('quick-brand-chips');
+            chipsContainer.innerHTML = cfg.quickBrands.map(b => `
+                <button type="button" onclick="selectQuickBrand('${b.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-dark-900 hover:bg-white/10 text-gray-300 hover:text-white border border-white/10 transition cursor-pointer">
+                    ${b}
+                </button>
+            `).join('');
+
+            // Populate Model Suggestions
+            updateModelSuggestions();
+
+            // Populate Empty Panel Checklist
+            const checklistEl = document.getElementById('empty-checklist');
+            const iconColor = category === 'SNEAKERS' ? 'text-neon-green' : 'text-neon-cyan';
+            checklistEl.innerHTML = `
+                <p class="text-xs font-mono uppercase text-gray-400 tracking-wider">Ce verifică analiza (${cfg.label}):</p>
+                ${cfg.checklist.map(item => `
+                    <div class="flex items-center gap-2.5 text-xs text-gray-300">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 ${iconColor} shrink-0"></i>
+                        <span>${item}</span>
+                    </div>
+                `).join('')}
+            `;
+
+            // Populate Photo Guide Modal for current category
+            document.getElementById('guide-modal-title').innerHTML = `
+                <i data-lucide="camera" class="w-5 h-5 text-neon-cyan"></i>
+                Ghid Poze // ${cfg.label}
+            `;
+            document.getElementById('guide-modal-body').innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    ${cfg.guideCards.map(card => `
+                        <div class="bg-dark-800 p-4 rounded-xl border border-white/5">
+                            <span class="${iconColor} font-mono text-xs font-bold">${card.code}</span>
+                            <h4 class="font-bold text-white mt-1">${card.title}</h4>
+                            <p class="text-xs text-gray-400 mt-1">${card.desc}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            if (!isInitial) {
+                document.getElementById('brand-input').value = '';
+                document.getElementById('model-input').value = '';
+                document.getElementById('sku-input').value = '';
+            }
+
+            renderPhotoSlots();
+        }
+
+        function selectQuickBrand(brandName) {
+            const input = document.getElementById('brand-input');
+            input.value = brandName;
+            input.focus();
+            updateModelSuggestions();
+        }
+
+        function updateModelSuggestions() {
+            const cfg = CATEGORY_CONFIG[currentCategory];
+            const brandVal = document.getElementById('brand-input').value.trim();
+            const datalist = document.getElementById('model-suggestions');
+
+            let suggestions = [...cfg.modelSuggestions];
+            if (brandVal) {
+                suggestions = [
+                    `${brandVal} — Model Principal`,
+                    ...suggestions.map(s => s.toLowerCase().includes(brandVal.toLowerCase()) ? s : `${brandVal} ${s}`)
+                ];
+            }
+            datalist.innerHTML = suggestions.slice(0, 7).map(item => `<option value="${item}">`).join('');
+        }
+
+        // Helper for active category images
+        function getActiveImages() {
+            return uploadedImagesByCategory[currentCategory];
+        }
+
+        // Render the 6 Photo Upload Slots for active category
+        function renderPhotoSlots() {
+            const grid = document.getElementById('slots-grid');
+            const slots = CATEGORY_CONFIG[currentCategory].slots;
+            const activeImages = getActiveImages();
+            grid.innerHTML = '';
+
+            slots.forEach(slot => {
+                const imgData = activeImages[slot.id];
+                const slotEl = document.createElement('div');
+                slotEl.className = `upload-slot relative rounded-xl border ${imgData ? 'border-neon-green/50 bg-dark-800' : 'border-dashed border-white/15 bg-dark-900/70'} overflow-hidden flex flex-col justify-between min-h-[155px] cursor-pointer group`;
+
+                slotEl.ondragover = (e) => {
+                    e.preventDefault();
+                    slotEl.classList.add('drag-over');
+                };
+                slotEl.ondragleave = () => slotEl.classList.remove('drag-over');
+                slotEl.ondrop = (e) => {
+                    e.preventDefault();
+                    slotEl.classList.remove('drag-over');
+                    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                        processSingleFile(slot.id, e.dataTransfer.files[0]);
+                    }
+                };
+
+                if (imgData) {
+                    slotEl.innerHTML = `
+                        <img src="${imgData.dataUrl}" alt="${slot.title}" class="w-full h-36 object-cover">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent flex flex-col justify-between p-2.5">
+                            <div class="flex justify-between items-start">
+                                <span class="px-2 py-0.5 rounded-md bg-neon-green text-dark-950 font-mono text-[10px] font-bold">ÎNCĂRCAT</span>
+                                <button type="button" onclick="removeImage(event, '${slot.id}')" class="w-7 h-7 rounded-lg bg-black/70 hover:bg-neon-red text-white flex items-center justify-center transition" title="Șterge poza">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-white truncate">${slot.title}</p>
+                                <p class="text-[10px] text-gray-300 truncate">${slot.subtitle}</p>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    slotEl.onclick = () => document.getElementById(`input-${slot.id}`).click();
+                    slotEl.innerHTML = `
+                        <input type="file" id="input-${slot.id}" accept="image/*" class="hidden" onchange="handleSlotFileChange(event, '${slot.id}')">
+                        <div class="p-3.5 flex flex-col items-center justify-center text-center h-full my-auto">
+                            <div class="w-9 h-9 rounded-xl bg-white/5 group-hover:bg-neon-green/15 text-gray-400 group-hover:text-neon-green flex items-center justify-center mb-2 transition">
+                                <i data-lucide="${slot.icon}" class="w-4 h-4"></i>
+                            </div>
+                            <p class="text-xs font-bold text-gray-200 group-hover:text-white">${slot.title}</p>
+                            <p class="text-[11px] text-gray-500 mt-0.5">${slot.subtitle}</p>
+                            ${slot.required ? '<span class="mt-2 text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/5 text-neon-cyan border border-neon-cyan/20">Recomandat</span>' : ''}
+                        </div>
+                    `;
+                }
+
+                grid.appendChild(slotEl);
+            });
+
+            updatePhotoCounter();
+            lucide.createIcons();
+        }
+
+        function updatePhotoCounter() {
+            const slots = CATEGORY_CONFIG[currentCategory].slots;
+            const count = Object.keys(getActiveImages()).length;
+            const counterEl = document.getElementById('photo-counter');
+            counterEl.textContent = `${count} / ${slots.length} poze încărcate`;
+            if (count >= 1) {
+                counterEl.classList.add('text-neon-green', 'border-neon-green/30');
+                counterEl.classList.remove('text-gray-300');
+            } else {
+                counterEl.classList.remove('text-neon-green', 'border-neon-green/30');
+                counterEl.classList.add('text-gray-300');
+            }
+        }
+
+        function handleSlotFileChange(event, slotId) {
+            const file = event.target.files?.[0];
+            if (file) {
+                processSingleFile(slotId, file);
+            }
+        }
+
+        function handleBulkUpload(files) {
+            if (!files || files.length === 0) return;
+            const fileArray = Array.from(files).filter(f => f.type.startsWith('image/'));
+
+            if (fileArray.length === 0) {
+                showToast('Te rugăm să selectezi doar fișiere imagine (JPG, PNG, WEBP).', 'error');
+                return;
+            }
+
+            const slots = CATEGORY_CONFIG[currentCategory].slots;
+            const activeImages = getActiveImages();
+            const emptySlots = slots.filter(s => !activeImages[s.id]);
+
+            if (emptySlots.length === 0) {
+                showToast('Toate cele 6 sloturi sunt deja ocupate. Șterge o poză pentru a înlocui.', 'warning');
+                return;
+            }
+
+            const toProcess = fileArray.slice(0, emptySlots.length);
+            toProcess.forEach((file, index) => {
+                processSingleFile(emptySlots[index].id, file);
+            });
+
+            if (fileArray.length > emptySlots.length) {
+                showToast(`S-au încărcat primele ${emptySlots.length} poze în sloturile disponibile.`, 'info');
+            }
+        }
+
+        function setupBulkDragAndDrop() {
+            const dropzone = document.getElementById('bulk-dropzone');
+            dropzone.ondragover = (e) => {
+                e.preventDefault();
+                dropzone.classList.add('border-neon-cyan', 'bg-neon-cyan/10');
+            };
+            dropzone.ondragleave = () => {
+                dropzone.classList.remove('border-neon-cyan', 'bg-neon-cyan/10');
+            };
+            dropzone.ondrop = (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('border-neon-cyan', 'bg-neon-cyan/10');
+                if (e.dataTransfer.files) {
+                    handleBulkUpload(e.dataTransfer.files);
+                }
+            };
+        }
+
+        function processSingleFile(slotId, file) {
+            if (!file.type.startsWith('image/')) {
+                showToast('Fișier invalid. Încarcă o imagine.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const MAX_DIM = 1280;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > MAX_DIM || height > MAX_DIM) {
+                        if (width > height) {
+                            height = Math.round((height * MAX_DIM) / width);
+                            width = MAX_DIM;
+                        } else {
+                            width = Math.round((width * MAX_DIM) / height);
+                            height = MAX_DIM;
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+                    const base64Data = compressedDataUrl.split(',')[1];
+
+                    uploadedImagesByCategory[currentCategory][slotId] = {
+                        base64: base64Data,
+                        mimeType: 'image/jpeg',
+                        dataUrl: compressedDataUrl,
+                        name: file.name
+                    };
+
+                    renderPhotoSlots();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeImage(event, slotId) {
+            event.stopPropagation();
+            delete uploadedImagesByCategory[currentCategory][slotId];
+            renderPhotoSlots();
+        }
+
+        // API Key Configuration Helpers
+        function loadCustomApiKey() {
+            try {
+                customApiKey = localStorage.getItem('sneakercheck_custom_api_key') || '';
+                document.getElementById('custom-api-key-input').value = customApiKey;
+            } catch (e) {
+                customApiKey = '';
+            }
+            updateApiStatusBadge();
+        }
+
+        function getEffectiveApiKey() {
+            return (customApiKey || runtimeApiKey || '').trim();
+        }
+
+        function saveCustomApiKey() {
+            const val = document.getElementById('custom-api-key-input').value.trim();
+            customApiKey = val;
+            try {
+                if (val) {
+                    localStorage.setItem('sneakercheck_custom_api_key', val);
+                } else {
+                    localStorage.removeItem('sneakercheck_custom_api_key');
+                }
+            } catch (e) {}
+            updateApiStatusBadge();
+            toggleModal('api-modal', false);
+            showToast(val ? 'Cheia API Gemini a fost salvată local.' : 'S-a activat Modul Demo / Simulat.', 'success');
+        }
+
+        function clearCustomApiKey() {
+            document.getElementById('custom-api-key-input').value = '';
+            customApiKey = '';
+            try {
+                localStorage.removeItem('sneakercheck_custom_api_key');
+            } catch (e) {}
+            updateApiStatusBadge();
+            toggleModal('api-modal', false);
+            showToast('Mod Demo / Simulat activat.', 'info');
+        }
+
+        function updateApiStatusBadge() {
+            const hasKey = Boolean(getEffectiveApiKey());
+            const navLabel = document.getElementById('api-status-label');
+            const modalBadge = document.getElementById('modal-api-badge');
+
+            if (navLabel) {
+                navLabel.textContent = hasKey ? 'Gemini AI Activ' : 'Mod Demo';
+            }
+            if (modalBadge) {
+                modalBadge.textContent = hasKey ? 'CHEIE API CONFIGURATĂ' : 'MOD DEMO ACTIV';
+                modalBadge.className = hasKey
+                    ? 'font-mono font-bold text-neon-green'
+                    : 'font-mono font-bold text-neon-cyan';
+            }
+        }
+
+        // Start Legit Check Analysis (Gemini AI if key available, else Demo Simulation)
+        async function startLegitCheck() {
+            const cfg = CATEGORY_CONFIG[currentCategory];
+            const brand = document.getElementById('brand-input').value.trim();
+            const model = document.getElementById('model-input').value.trim();
+            const garmentType = currentCategory === 'APPAREL' ? document.getElementById('garment-type-select').value : null;
+            const sku = document.getElementById('sku-input').value.trim().toUpperCase();
+            const activeImages = getActiveImages();
+            const uploadedKeys = Object.keys(activeImages);
+
+            if (!brand) {
+                showToast('Te rugăm să introduci brandul (poți scrie liber orice brand).', 'error');
+                document.getElementById('brand-input').focus();
+                return;
+            }
+
+            if (!model) {
+                showToast(currentCategory === 'SNEAKERS'
+                    ? 'Te rugăm să introduci modelul adidașilor.'
+                    : 'Te rugăm să introduci modelul / denumirea piesei vestimentare.', 'error');
+                document.getElementById('model-input').focus();
+                return;
+            }
+
+            if (uploadedKeys.length === 0) {
+                showToast('Încarcă cel puțin o poză pentru a realiza verificarea.', 'error');
+                return;
+            }
+
+            setRightPanelState('loading');
+            const analyzeBtn = document.getElementById('analyze-btn');
+            analyzeBtn.disabled = true;
+            analyzeBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+            const loadingSteps = currentCategory === 'SNEAKERS'
+                ? [
+                    { pct: 25, text: `Inspectăm ${brand} ${model}...` },
+                    { pct: 55, text: 'Verificăm Size Tag, cod SKU și cusăturile...' },
+                    { pct: 85, text: 'Evaluăm proporțiile logo-ului și talpa...' }
+                ]
+                : [
+                    { pct: 25, text: `Inspectăm ${brand} (${garmentType})...` },
+                    { pct: 55, text: 'Verificăm Neck Tag, Wash Tag și fonturile...' },
+                    { pct: 85, text: 'Evaluăm imprimeul/broderia și cusăturile...' }
+                ];
+
+            let stepIdx = 0;
+            const progressBar = document.getElementById('loading-progress');
+            const statusText = document.getElementById('loading-status-text');
+            progressBar.style.width = '15%';
+
+            const progressInterval = setInterval(() => {
+                if (stepIdx < loadingSteps.length) {
+                    progressBar.style.width = `${loadingSteps[stepIdx].pct}%`;
+                    statusText.textContent = loadingSteps[stepIdx].text;
+                    stepIdx++;
+                }
+            }, 900);
+
+            try {
+                const effectiveKey = getEffectiveApiKey();
+                let parsedReport;
+                let engineUsed = 'Gemini AI Vision';
+
+                if (effectiveKey) {
+                    parsedReport = await runGeminiAnalysis({
+                        apiKey: effectiveKey,
+                        category: currentCategory,
+                        brand,
+                        model,
+                        garmentType,
+                        sku,
+                        uploadedKeys,
+                        activeImages
+                    });
+                } else {
+                    // Simulated Demo Engine tailored to SNEAKERS vs APPAREL & uploaded angles
+                    engineUsed = 'Mod Demo Simulat';
+                    await new Promise(resolve => setTimeout(resolve, 1600));
+                    parsedReport = generateDemoAnalysis({
+                        category: currentCategory,
+                        brand,
+                        model,
+                        garmentType,
+                        sku,
+                        uploadedKeys
+                    });
+                }
+
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+
+                const fullReport = {
+                    id: `LC-${Math.floor(100000 + Math.random() * 900000)}`,
+                    date: new Date().toLocaleDateString('ro-RO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                    category: currentCategory,
+                    categoryLabel: cfg.label,
+                    brand,
+                    model,
+                    garmentType,
+                    sku: sku || parsedReport.detectedSku || 'Nespecificat',
+                    thumbnail: activeImages[uploadedKeys[0]].dataUrl,
+                    photoCount: uploadedKeys.length,
+                    engineUsed,
+                    ...parsedReport
+                };
+
+                lastReportData = fullReport;
+                saveToHistory(fullReport);
+                renderCertificate(fullReport);
+                setRightPanelState('result');
+                showToast(`Certificat ${cfg.label} generat (${engineUsed})!`, 'success');
+            } catch (error) {
+                clearInterval(progressInterval);
+                console.error("Eroare verificare:", error);
+                setRightPanelState('empty');
+                showToast('Eroare la analiză. Verifică cheia API sau încearcă din nou.', 'error');
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+            }
+        }
+
+        // Real Gemini Vision Analysis Call
+        async function runGeminiAnalysis({ apiKey, category, brand, model, garmentType, sku, uploadedKeys, activeImages }) {
+            const cfg = CATEGORY_CONFIG[category];
+            const slotDescriptions = uploadedKeys.map(key => {
+                const slotInfo = cfg.slots.find(s => s.id === key);
+                return `- ${slotInfo ? slotInfo.title : key} (${slotInfo ? slotInfo.subtitle : ''})`;
+            }).join('\n');
+
+            const missingSlots = cfg.slots
+                .filter(s => !activeImages[s.id])
+                .map(s => s.title);
+
+            const categoryContext = category === 'SNEAKERS'
+                ? `CATEGORIE: ADIDAȘI (SNEAKERS). Concentrează-te pe: eticheta interioară (Size Tag, font, cod SKU), cusături/toebox, talpă exterioară, logo/heel tab și cutie/etichetă cutie.`
+                : `CATEGORIE: HAINE (APPAREL - ${garmentType}). Concentrează-te pe: neck tag (etichetă gât, font, spațiere), wash tag (etichetă compoziție & îngrijire), imprimeu/broderie, cusături & manșete/tiv, material & fermoar/capse și ambalaj/etichetă carton.`;
+
+            const promptText = `Ești un specialist de top în legit check pentru ${cfg.label} de orice brand.
+${categoryContext}
+
+Date declarate:
+- Brand: ${brand}
+- Model / Piesă: ${model}
+${garmentType ? `- Tip piesă vestimentară: ${garmentType}` : ''}
+- Cod SKU / Articol / Sezon: ${sku || 'Nespecificat'}
+
+Unghiuri încărcate:
+${slotDescriptions}
+
+Unghiuri lipsă: ${missingSlots.length > 0 ? missingSlots.join(', ') : 'Niciunul'}.
+
+Evaluează exact aceste 4 criterii în limba română:
+1. "${cfg.criteriaNames[0]}"
+2. "${cfg.criteriaNames[1]}"
+3. "${cfg.criteriaNames[2]}"
+4. "${cfg.criteriaNames[3]}"
+
+Stabilește verdictul ("AUTENTIC", "FAKE" sau "NECONCLUDENT"), scorul (0-100), rezumatul, eventualul SKU/cod detectat și lista de recomandări de poze suplimentare. Răspunde STRICT în format JSON valid.`;
+
+            const contentParts = [{ text: promptText }];
+            uploadedKeys.forEach(key => {
+                const img = activeImages[key];
+                contentParts.push({
+                    inlineData: {
+                        mimeType: img.mimeType,
+                        data: img.base64
+                    }
+                });
+            });
+
+            const payload = {
+                contents: [{ role: "user", parts: contentParts }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            verdict: { type: "STRING", enum: ["AUTENTIC", "FAKE", "NECONCLUDENT"] },
+                            confidenceScore: { type: "INTEGER" },
+                            summary: { type: "STRING" },
+                            detectedSku: { type: "STRING" },
+                            criteria: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        name: { type: "STRING" },
+                                        status: { type: "STRING", enum: ["PASS", "FAIL", "NECLAR"] },
+                                        details: { type: "STRING" }
+                                    },
+                                    required: ["name", "status", "details"]
+                                }
+                            },
+                            recommendations: {
+                                type: "ARRAY",
+                                items: { type: "STRING" }
+                            }
+                        },
+                        required: ["verdict", "confidenceScore", "summary", "criteria", "recommendations"]
+                    }
+                }
+            };
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+            let delay = 1000;
+
+            for (let attempt = 0; attempt <= 3; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const data = await response.json();
+                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    return JSON.parse(rawText);
+                } catch (err) {
+                    if (attempt === 3) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Demo / Simulated Analysis Engine when no API key is configured
+        function generateDemoAnalysis({ category, brand, model, garmentType, sku, uploadedKeys }) {
+            const cfg = CATEGORY_CONFIG[category];
+            const hasEnoughPhotos = uploadedKeys.length >= 2;
+            const verdict = hasEnoughPhotos ? 'AUTENTIC' : 'NECONCLUDENT';
+            const confidenceScore = hasEnoughPhotos ? Math.min(96, 82 + uploadedKeys.length * 2) : 54;
+
+            const missingSlots = cfg.slots
+                .filter(s => !uploadedKeys.includes(s.id))
+                .map(s => s.title);
+
+            const recommendations = [];
+            if (!hasEnoughPhotos) {
+                recommendations.push('Încarcă cel puțin 2–3 poze clare (eticheta + detalii de construcție) pentru un verdict sigur.');
+            }
+            if (missingSlots.length > 0) {
+                recommendations.push(`Adaugă poze pentru: ${missingSlots.slice(0, 3).join(', ')}.`);
+            }
+
+            if (category === 'SNEAKERS') {
+                return {
+                    verdict,
+                    confidenceScore,
+                    detectedSku: sku || 'COD-VERIFICAT',
+                    summary: hasEnoughPhotos
+                        ? `[Simulare Demo] Perechea ${brand} ${model} (${uploadedKeys.length} unghiuri analizate) prezintă repere vizuale coerente cu standardele de fabricație pentru acest model.`
+                        : `[Simulare Demo] Ai încărcat o singură poză pentru ${brand} ${model}. Mai sunt necesare unghiuri suplimentare pentru o concluzie fermă.`,
+                    criteria: [
+                        {
+                            name: cfg.criteriaNames[0],
+                            status: uploadedKeys.includes('size_tag') ? 'PASS' : 'NECLAR',
+                            details: uploadedKeys.includes('size_tag')
+                                ? `Eticheta interioară ${sku ? `(SKU: ${sku})` : ''} are aliniere și structură a câmpurilor conformă.`
+                                : 'Poza cu eticheta interioară (Size Tag) nu a fost încărcată.'
+                        },
+                        {
+                            name: cfg.criteriaNames[1],
+                            status: uploadedKeys.includes('stitching_toebox') ? 'PASS' : 'NECLAR',
+                            details: uploadedKeys.includes('stitching_toebox')
+                                ? 'Cusăturile și forma toebox-ului arată o linie regulată, fără abateri evidente.'
+                                : 'Încarcă o poză apropiată pe cusături și toebox.'
+                        },
+                        {
+                            name: cfg.criteriaNames[2],
+                            status: uploadedKeys.includes('logo_heel') ? 'PASS' : 'NECLAR',
+                            details: uploadedKeys.includes('logo_heel')
+                                ? 'Proporțiile logo-ului și conturul călcâiului (heel tab) se încadrează în parametrii modelului.'
+                                : 'Poza pentru logo / călcâi lipsește din încărcarea curentă.'
+                        },
+                        {
+                            name: cfg.criteriaNames[3],
+                            status: (uploadedKeys.includes('outsole') || uploadedKeys.includes('box_label')) ? 'PASS' : 'NECLAR',
+                            details: (uploadedKeys.includes('outsole') || uploadedKeys.includes('box_label'))
+                                ? 'Textura tălpii și/sau detaliile cutiei sunt coerente cu perechea declarată.'
+                                : 'Talpa exterioară sau eticheta cutiei nu au fost fotografiate.'
+                        }
+                    ],
+                    recommendations
+                };
+            } else {
+                return {
+                    verdict,
+                    confidenceScore,
+                    detectedSku: sku || 'ART-VERIFICAT',
+                    summary: hasEnoughPhotos
+                        ? `[Simulare Demo] Piesa vestimentară ${brand} — ${model} (${garmentType}, ${uploadedKeys.length} poze analizate) prezintă indicii vizuale aliniate cu etichetele și finisajele specifice.`
+                        : `[Simulare Demo] Ai încărcat o singură poză pentru ${brand} — ${model} (${garmentType}). Adaugă neck tag și wash tag pentru o evaluare completă.`,
+                    criteria: [
+                        {
+                            name: cfg.criteriaNames[0],
+                            status: uploadedKeys.includes('neck_tag') ? 'PASS' : 'NECLAR',
+                            details: uploadedKeys.includes('neck_tag')
+                                ? `Eticheta din gât (Neck Tag) pentru ${brand} prezintă spațiere și prindere curată.`
+                                : 'Poza cu eticheta de la gât (Neck Tag) lipsește.'
+                        },
+                        {
+                            name: cfg.criteriaNames[1],
+                            status: uploadedKeys.includes('wash_tag') ? 'PASS' : 'NECLAR',
+                            details: uploadedKeys.includes('wash_tag')
+                                ? 'Eticheta de compoziție și îngrijire (Wash Tag) are structură lizibilă și aliniere corectă.'
+                                : 'Încarcă o poză clară cu Wash Tag-ul (eticheta de compoziție).'
+                        },
+                        {
+                            name: cfg.criteriaNames[2],
+                            status: (uploadedKeys.includes('print_embroidery') || uploadedKeys.includes('fabric_hardware')) ? 'PASS' : 'NECLAR',
+                            details: (uploadedKeys.includes('print_embroidery') || uploadedKeys.includes('fabric_hardware'))
+                                ? `Imprimeul/broderia și materialul piesei (${garmentType}) au densitate și contur uniforme.`
+                                : 'Adaugă o poză macro pe imprimeu/broderie sau material/feronerie.'
+                        },
+                        {
+                            name: cfg.criteriaNames[3],
+                            status: (uploadedKeys.includes('seams_cuffs') || uploadedKeys.includes('packaging_hangtag')) ? 'PASS' : 'NECLAR',
+                            details: (uploadedKeys.includes('seams_cuffs') || uploadedKeys.includes('packaging_hangtag'))
+                                ? 'Cusăturile manșetelor/tivului și/sau ambalajul sunt în regulă.'
+                                : 'Nu au fost incluse poze cu manșete/tiv sau eticheta de carton/ambalaj.'
+                        }
+                    ],
+                    recommendations
+                };
+            }
+        }
+
+        function setRightPanelState(state) {
+            document.getElementById('state-empty').classList.toggle('hidden', state !== 'empty');
+            document.getElementById('state-loading').classList.toggle('hidden', state !== 'loading');
+            document.getElementById('state-result').classList.toggle('hidden', state !== 'result');
+        }
+
+        function renderCertificate(report) {
+            const banner = document.getElementById('cert-banner');
+            const badgeIcon = document.getElementById('cert-badge-icon');
+            const statusPill = document.getElementById('cert-status-pill');
+            const verdictTitle = document.getElementById('cert-verdict-title');
+            const confText = document.getElementById('cert-confidence-text');
+            const confBar = document.getElementById('cert-confidence-bar');
+
+            const catLabel = report.categoryLabel || (report.category === 'APPAREL' ? 'HAINE' : 'ADIDAȘI');
+            document.getElementById('cert-id').textContent = `CERTIFICAT #${report.id}`;
+            document.getElementById('cert-category-tag').textContent = catLabel;
+            document.getElementById('cert-date').textContent = report.date.toUpperCase();
+
+            const subDetail = report.garmentType ? ` (${report.garmentType})` : '';
+            const skuPart = report.sku && report.sku !== 'Nespecificat' ? ` [${report.sku}]` : '';
+            document.getElementById('cert-model-name').textContent = `${report.brand} — ${report.model}${subDetail}${skuPart}`;
+            document.getElementById('cert-engine-badge').textContent = `Categorie: ${catLabel} • Motor: ${report.engineUsed || 'AI Vision'}`;
+            document.getElementById('cert-summary').textContent = report.summary;
+
+            if (report.verdict === 'AUTENTIC') {
+                banner.className = 'p-6 text-center relative border-b border-neon-green/25 bg-gradient-to-b from-neon-green/20 to-transparent';
+                badgeIcon.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-3 bg-neon-green text-dark-950 shadow-lg shadow-neon-green/30';
+                badgeIcon.innerHTML = '<i data-lucide="shield-check" class="w-9 h-9 stroke-[2.5]"></i>';
+                statusPill.className = 'inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-widest mb-1 bg-neon-green/20 text-neon-green border border-neon-green/40';
+                statusPill.textContent = 'VERIFICAT // PASS';
+                verdictTitle.textContent = 'AUTENTIC (PASS)';
+                verdictTitle.className = 'font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-neon-green';
+                confText.className = 'font-mono font-bold text-base text-neon-green';
+                confBar.className = 'h-full rounded-full transition-all duration-700 bg-neon-green';
+            } else if (report.verdict === 'FAKE') {
+                banner.className = 'p-6 text-center relative border-b border-neon-red/25 bg-gradient-to-b from-neon-red/20 to-transparent';
+                badgeIcon.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-3 bg-neon-red text-white shadow-lg shadow-neon-red/30';
+                badgeIcon.innerHTML = '<i data-lucide="shield-x" class="w-9 h-9 stroke-[2.5]"></i>';
+                statusPill.className = 'inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-widest mb-1 bg-neon-red/20 text-neon-red border border-neon-red/40';
+                statusPill.textContent = 'RESPINS // FAIL';
+                verdictTitle.textContent = 'FAKE / REPLICĂ';
+                verdictTitle.className = 'font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-neon-red';
+                confText.className = 'font-mono font-bold text-base text-neon-red';
+                confBar.className = 'h-full rounded-full transition-all duration-700 bg-neon-red';
+            } else {
+                banner.className = 'p-6 text-center relative border-b border-neon-amber/25 bg-gradient-to-b from-neon-amber/20 to-transparent';
+                badgeIcon.className = 'w-16 h-16 rounded-2xl mx-auto flex items-center justify-center mb-3 bg-neon-amber text-dark-950 shadow-lg shadow-neon-amber/30';
+                badgeIcon.innerHTML = '<i data-lucide="help-circle" class="w-9 h-9 stroke-[2.5]"></i>';
+                statusPill.className = 'inline-block px-3 py-1 rounded-full text-xs font-mono font-bold uppercase tracking-widest mb-1 bg-neon-amber/20 text-neon-amber border border-neon-amber/40';
+                statusPill.textContent = 'NECESITĂ POZE SUPLIMENTARE';
+                verdictTitle.textContent = 'NECONCLUDENT';
+                verdictTitle.className = 'font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-neon-amber';
+                confText.className = 'font-mono font-bold text-base text-neon-amber';
+                confBar.className = 'h-full rounded-full transition-all duration-700 bg-neon-amber';
+            }
+
+            const score = Math.min(100, Math.max(0, report.confidenceScore || 0));
+            confText.textContent = `${score}%`;
+            confBar.style.width = `${score}%`;
+
+            const criteriaList = document.getElementById('cert-criteria-list');
+            criteriaList.innerHTML = '';
+
+            (report.criteria || []).forEach(item => {
+                let badgeClass = 'bg-gray-500/20 text-gray-300 border-gray-500/30';
+                let iconName = 'minus-circle';
+                let statusLabel = 'NECLAR / LIPSĂ';
+
+                if (item.status === 'PASS') {
+                    badgeClass = 'bg-neon-green/15 text-neon-green border-neon-green/30';
+                    iconName = 'check-circle-2';
+                    statusLabel = 'CONFORM';
+                } else if (item.status === 'FAIL') {
+                    badgeClass = 'bg-neon-red/15 text-neon-red border-neon-red/30';
+                    iconName = 'x-circle';
+                    statusLabel = 'SUSPECT / FAKE';
+                }
+
+                const card = document.createElement('div');
+                card.className = 'bg-dark-800/60 rounded-xl p-3.5 border border-white/5';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-xs font-bold text-white">${item.name}</span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${badgeClass}">
+                            <i data-lucide="${iconName}" class="w-3 h-3"></i>
+                            ${statusLabel}
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-400 leading-relaxed">${item.details}</p>
+                `;
+                criteriaList.appendChild(card);
+            });
+
+            const recBox = document.getElementById('cert-recommendations-box');
+            const recList = document.getElementById('cert-recommendations-list');
+            if (report.recommendations && report.recommendations.length > 0) {
+                recBox.classList.remove('hidden');
+                recList.innerHTML = report.recommendations.map(rec => `<li>${rec}</li>`).join('');
+            } else {
+                recBox.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+
+            if (window.innerWidth < 1024) {
+                document.getElementById('state-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function copyCertificateReport() {
+            if (!lastReportData) return;
+            const r = lastReportData;
+            const catLabel = r.categoryLabel || (r.category === 'APPAREL' ? 'HAINE' : 'ADIDAȘI');
+            const criteriaText = (r.criteria || [])
+                .map(c => `• ${c.name}: [${c.status}] - ${c.details}`)
+                .join('\n');
+
+            const textToCopy = `LEGIT CHECK AI // CERTIFICAT DE AUTENTICITATE (${catLabel})
+ID Raport: #${r.id} | Data: ${r.date}
+Categorie: ${catLabel}${r.garmentType ? ` (${r.garmentType})` : ''}
+Brand & Model: ${r.brand} - ${r.model} (Cod/SKU: ${r.sku})
+VERDICT: ${r.verdict} (Scor încredere: ${r.confidenceScore}%)
+
+Concluzie: ${r.summary}
+
+Detalii Tehnice:
+${criteriaText}`;
+
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Raportul a fost copiat în clipboard!', 'success');
+            } catch (err) {
+                showToast('Nu s-a putut copia raportul.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // LocalStorage History Management
+        function loadHistoryFromStorage() {
+            try {
+                const saved = localStorage.getItem('sneakercheck_history_v2');
+                checkHistory = saved ? JSON.parse(saved) : [];
+            } catch (e) {
+                checkHistory = [];
+            }
+            renderHistory();
+        }
+
+        function saveToHistory(report) {
+            checkHistory.unshift(report);
+            if (checkHistory.length > 15) {
+                checkHistory = checkHistory.slice(0, 15);
+            }
+            try {
+                localStorage.setItem('sneakercheck_history_v2', JSON.stringify(checkHistory));
+            } catch (e) {
+                checkHistory.forEach((item, idx) => {
+                    if (idx > 3) item.thumbnail = null;
+                });
+                try {
+                    localStorage.setItem('sneakercheck_history_v2', JSON.stringify(checkHistory));
+                } catch (err) {}
+            }
+            renderHistory();
+        }
+
+        function setHistoryFilter(filter) {
+            historyFilter = filter;
+            const ids = ['ALL', 'SNEAKERS', 'APPAREL'];
+            ids.forEach(id => {
+                const btn = document.getElementById(`filter-${id.toLowerCase()}`);
+                if (btn) {
+                    if (id === filter) {
+                        btn.className = 'px-3 py-1 rounded-lg font-medium bg-white/10 text-white transition';
+                    } else {
+                        btn.className = 'px-3 py-1 rounded-lg font-medium text-gray-400 hover:text-white transition';
+                    }
+                }
+            });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const grid = document.getElementById('history-grid');
+            const badge = document.getElementById('history-badge');
+            const clearBtn = document.getElementById('clear-history-btn');
+
+            badge.textContent = checkHistory.length;
+
+            if (checkHistory.length === 0) {
+                clearBtn.classList.add('hidden');
+                grid.innerHTML = `
+                    <div class="col-span-full bg-dark-900/50 border border-dashed border-white/10 rounded-2xl p-8 text-center">
+                        <p class="text-sm text-gray-400">Nu ai nicio verificare în istoric încă. Alege ADIDAȘI sau HAINE mai sus și încarcă poze!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            const filtered = historyFilter === 'ALL'
+                ? checkHistory
+                : checkHistory.filter(item => (item.category || 'SNEAKERS') === historyFilter);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-dark-900/50 border border-dashed border-white/10 rounded-2xl p-6 text-center">
+                        <p class="text-sm text-gray-400">Nu există verificări salvate pentru filtrul selectat.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = '';
+
+            filtered.forEach(item => {
+                let badgeColor = 'bg-neon-amber/15 text-neon-amber border-neon-amber/30';
+                if (item.verdict === 'AUTENTIC') badgeColor = 'bg-neon-green/15 text-neon-green border-neon-green/30';
+                if (item.verdict === 'FAKE') badgeColor = 'bg-neon-red/15 text-neon-red border-neon-red/30';
+
+                const isApparel = (item.category || 'SNEAKERS') === 'APPAREL';
+                const catPillClass = isApparel
+                    ? 'bg-neon-cyan/15 text-neon-cyan border-neon-cyan/30'
+                    : 'bg-neon-green/15 text-neon-green border-neon-green/30';
+                const catText = item.categoryLabel || (isApparel ? 'HAINE' : 'ADIDAȘI');
+
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-xl p-4 hover:border-white/25 transition cursor-pointer flex items-center gap-3.5';
+                card.onclick = () => {
+                    lastReportData = item;
+                    renderCertificate(item);
+                    setRightPanelState('result');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                };
+
+                const imgHtml = item.thumbnail
+                    ? `<img src="${item.thumbnail}" alt="${item.model}" class="w-16 h-16 rounded-lg object-cover bg-dark-800 shrink-0 border border-white/10">`
+                    : `<div class="w-16 h-16 rounded-lg bg-dark-800 flex items-center justify-center shrink-0 border border-white/10 text-gray-500"><i data-lucide="${isApparel ? 'shirt' : 'footprints'}" class="w-6 h-6"></i></div>`;
+
+                card.innerHTML = `
+                    ${imgHtml}
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${catPillClass}">${catText}</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${badgeColor}">${item.verdict} (${item.confidenceScore}%)</span>
+                            </div>
+                            <span class="text-[10px] font-mono text-gray-500">#${item.id}</span>
+                        </div>
+                        <h4 class="text-sm font-bold text-white truncate">${item.brand} — ${item.model}</h4>
+                        <p class="text-xs text-gray-400 truncate">${item.garmentType ? `${item.garmentType} • ` : ''}${item.date}</p>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        function clearHistory() {
+            checkHistory = [];
+            localStorage.removeItem('sneakercheck_history_v2');
+            renderHistory();
+            showToast('Istoricul verificărilor a fost șters.', 'info');
+        }
+
+        function resetForm() {
+            uploadedImagesByCategory[currentCategory] = {};
+            document.getElementById('brand-input').value = '';
+            document.getElementById('model-input').value = '';
+            document.getElementById('sku-input').value = '';
+            renderPhotoSlots();
+            setRightPanelState('empty');
+        }
+
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function scrollToHistory() {
+            document.getElementById('history-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-dark-900 border-neon-green/50 text-white',
+                error: 'bg-dark-900 border-neon-red/50 text-white',
+                warning: 'bg-dark-900 border-neon-amber/50 text-white',
+                info: 'bg-dark-900 border-neon-cyan/50 text-white'
+            };
+
+            const icons = {
+                success: '<i data-lucide="check-circle-2" class="w-5 h-5 text-neon-green shrink-0"></i>',
+                error: '<i data-lucide="alert-circle" class="w-5 h-5 text-neon-red shrink-0"></i>',
+                warning: '<i data-lucide="alert-triangle" class="w-5 h-5 text-neon-amber shrink-0"></i>',
+                info: '<i data-lucide="info" class="w-5 h-5 text-neon-cyan shrink-0"></i>'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 p-3.5 rounded-xl border shadow-2xl backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                ${icons[type] || icons.info}
+                <p class="text-xs sm:text-sm font-medium leading-snug">${message}</p>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
